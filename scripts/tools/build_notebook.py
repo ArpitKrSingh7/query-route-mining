@@ -237,9 +237,28 @@ print("Repeated input groups:", integration_audit["repeated_input_groups"])
 print("Cross-source groups:", integration_audit["cross_source_repeated_input_groups"])
 """)
 add("markdown", """
+## Review route policy
+
+Inspect 45 existing examples and proposed decisions. This cell does not change labels.
+The local synthetic dataset is required for this review.
+""")
+add("code", r"""
+import runpy
+
+policy_review = runpy.run_path(str(PROJECT_ROOT / "scripts" / "phase_3" / "review_policy.py"))
+if (PROJECT_ROOT / "data" / "synthetic" / "queries.csv").exists():
+    review_records = policy_review["review_examples"](PROJECT_ROOT)
+    print(json.dumps(policy_review["summary"](review_records), indent=2))
+    # Inspect review_records[index] for the complete prompt and supplied context.
+else:
+    review_records = []
+    print("Policy review skipped: local synthetic examples are not present.")
+""")
+add("markdown", """
 ## Output
 
-Combined candidates are in `data/integrated/queries.csv`. Selection and route annotation follow.
+Combined candidates are in `data/integrated/queries.csv`.
+Policy proposals are available in `review_records`; dataset-wide review follows.
 """)
 
 notebook = {"cells": cells, "metadata": {

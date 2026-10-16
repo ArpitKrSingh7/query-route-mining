@@ -3,8 +3,9 @@
 A study of frequent itemset mining, association rules, and classification for
 routing assistant requests to document retrieval, internet search, or a direct answer.
 
-**Status:** dataset cleaning, column preparation, and integration are implemented. Route labelling
-and the three-route classifier are not complete. No accuracy improvement is claimed.
+**Status:** cleaning, column preparation, and integration are implemented. Source route
+labels are provisional. A 45-example policy review is available; dataset-wide review
+and classifier experiments remain unfinished. No accuracy improvement is claimed.
 
 ## Setup
 
@@ -44,6 +45,11 @@ companion metadata files, not classifier inputs.
 
 ## Notebook
 
+With both local integrated and synthetic tables available, run
+`python -B scripts/phase_3/review_policy.py` from the project venv for the policy-review
+summary; add `--json` to inspect full inputs and proposed decisions. This does not
+change dataset labels. These authored review decisions are not automated labelling rules.
+
 ```powershell
 & '.\.venv\Scripts\python.exe' -m jupyterlab
 ```
@@ -57,6 +63,7 @@ a fresh Jupyter installation has not been tested in this project.
 
 - `scripts/phase_1/`: download, clean, and prepare the datasets.
 - `scripts/phase_2/`: integrate the prepared tables and review metadata.
+- `scripts/phase_3/`: review annotation policy and, later, select study examples.
 - `scripts/tools/`: notebook generation and validation helpers.
 - `notebooks/data_preparation.ipynb`: one executable walkthrough.
 - `data/`: local datasets and generated outputs, excluded from Git.
