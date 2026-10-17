@@ -19,7 +19,7 @@ def add(kind, source):
 add("markdown", """
 # Data preparation
 
-Download, inspect, clean, align, and combine Dolly-15k and FreshQA.
+Prepare Dolly-15k and FreshQA, then inspect and align four additional sources separately.
 """)
 add("markdown", """
 ## Setup
@@ -255,10 +255,83 @@ else:
     print("Policy review skipped: local synthetic examples are not present.")
 """)
 add("markdown", """
+## Review existing labels
+
+Replay recorded semantic decisions. Existing inputs and later annotation edits are checked first.
+""")
+add("code", r"""
+label_review = runpy.run_path(str(PROJECT_ROOT / "scripts" / "phase_3" / "review_labels.py"))
+if (PROJECT_ROOT / "data" / "synthetic" / "queries.csv").exists():
+    reviewed_sources, recorded_reviews, pending_application = label_review["prepare"](PROJECT_ROOT)
+    label_review["apply_reviews"](reviewed_sources, PROJECT_ROOT)
+    review_audit = label_review["audit"](reviewed_sources, recorded_reviews, pending_application)
+    print("Recorded semantic reviews:", review_audit["recorded_reviews"])
+    for name, stats in review_audit["sources"].items():
+        print(name, stats["route_counts"], "| excluded:", stats["excluded"],
+              "| remaining semantic review:", stats["remaining_semantic_review"])
+else:
+    print("Label review skipped: local synthetic examples are not present.")
+""")
+add("markdown", """
+## Download additional sources
+
+Keep QASPER, TAT-QA, CRAG and FRAMES raw files. CRAG's compressed download is about 739 MB.
+""")
+additional_download = (ROOT / "scripts/phase_1/download_additional_sources.py").read_text(encoding="utf-8")
+additional_download = additional_download.replace("PROJECT = Path(__file__).resolve().parents[2]", "PROJECT = PROJECT_ROOT")
+additional_download = additional_download.split('\nif __name__ == "__main__":', 1)[0]
+add("code", additional_download + "\n\nadditional_manifest = download(PROJECT_ROOT)\n")
+add("markdown", """
+## Prepare separate sources
+
+Clean and align the four sources separately. Evidence stays in raw files; annotation follows below.
+""")
+additional_preparation = (ROOT / "scripts/phase_1/prepare_additional_sources.py").read_text(encoding="utf-8")
+additional_preparation = additional_preparation.replace("PROJECT = Path(__file__).resolve().parents[2]", "PROJECT = PROJECT_ROOT")
+additional_preparation = additional_preparation.split('\nif __name__ == "__main__":', 1)[0]
+add("code", additional_preparation)
+add("code", """
+additional_audit = run(PROJECT_ROOT)
+for name, stats in additional_audit["datasets"].items():
+    print(name, stats["input_records"], "->", stats["output_records"], "separate candidates")
+""")
+add("markdown", """
+## Annotate additional sources
+
+Apply document-reference adaptations and recorded public-query reviews. Keep sources separate.
+""")
+add("code", """
+additional_routing = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_3/annotate_additional_sources.py"))
+additional_composition = additional_routing["run"](PROJECT_ROOT, apply=True)
+""")
+add("markdown", """
+## Select training dataset v1
+
+Select whole TAT-QA excerpt groups and retain the other eligible sources. Keep checked evidence pairs together.
+""")
+add("code", """
+training_selection = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_3/select_training_v1.py"))
+training_v1_audit = training_selection["build"](PROJECT_ROOT)
+""")
+add("markdown", """
+## Separate training and validation
+
+Keep related documents, families and repeated questions together. Reserve about 15% for validation.
+""")
+add("code", """
+development_split = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_4/split_training_v1.py"))
+development_v1_audit = development_split["build"](PROJECT_ROOT)
+""")
+add("markdown", """
 ## Output
 
 Combined candidates are in `data/integrated/queries.csv`.
-Policy proposals are available in `review_records`; dataset-wide review follows.
+Policy examples are available in `review_records`; recorded reviews are replayed above.
+Reviews cover all existing records; labels remain model-reviewed, not human-verified.
+Additional sources stay separate in `data/prepared/`, with source adaptations and route annotations.
+Document labels are policy-derived; public-query labels are model-reviewed. Neither is human-verified.
+The selected v1 pool is `data/training/v1/train.csv`; training and validation are in `data/development/v1/`.
+Fit features and mine patterns using training only. Use validation to select settings; keep the separate test set sealed.
 """)
 
 notebook = {"cells": cells, "metadata": {

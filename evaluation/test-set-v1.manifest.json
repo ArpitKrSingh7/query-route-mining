@@ -1,0 +1,16 @@
+{
+  "files_published": false,
+  "frozen_date": "2026-10-17",
+  "route_counts": {
+    "direct": 1000,
+    "internet": 1000,
+    "rag": 1000
+  },
+  "rows": 3000,
+  "sha256": {
+    "data/testing/v1/audit.json": "dc8449230149b6136b15759c9fc785646f4e7b18f47c2ffb10dbbc2180682f37",
+    "data/testing/v1/metadata.jsonl": "0eee5c187f4edbf6c28421643e672414cdea438a86161e01cff8d7e6d24880cf",
+    "data/testing/v1/test.csv": "64c0502600a501300622b528ac276bb8f91af15d3baa372c8bafdb63410bb2ed"
+  },
+  "version": "independent-test-v1-2026-10-17"
+}
