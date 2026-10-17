@@ -1,0 +1,24 @@
+{
+  "version": "features-v1",
+  "input_fields": ["prompt", "user_context"],
+  "routes": ["direct", "internet", "rag"],
+  "normalization": "NFKC, canonical apostrophes, casefold; no stopword removal",
+  "transactions": {
+    "word_ngram_range": [1, 2],
+    "min_training_document_count": 25,
+    "structural_items": "context presence and fixed word-count bins",
+    "prompt_word_bins": [5, 15, 40],
+    "context_word_bins": [25, 100, 300]
+  },
+  "tfidf": {
+    "word_ngram_range": [1, 2],
+    "word_min_df": 2,
+    "word_max_features_per_field": 30000,
+    "char_ngram_range": [3, 5],
+    "char_min_df": 5,
+    "char_max_features_per_field": 30000,
+    "sublinear_tf": true,
+    "dtype": "float32",
+    "normalization": "L2 per field/channel, then L2 after concatenation; equal block weights"
+  }
+}

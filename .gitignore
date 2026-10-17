@@ -18,6 +18,8 @@ scripts/phase_3/additional_route_reviews.csv
 scripts/phase_3/training_v1_controls.json
 scripts/phase_3/test_set/
 artifacts/
+output/
+tmp/
 .env
 .env.*
 !.env.example

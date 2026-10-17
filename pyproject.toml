@@ -12,6 +12,7 @@ authors = [{name = "farazn7"}]
 
 [project.optional-dependencies]
 notebook = ["ipykernel==7.4.0", "jupyterlab==4.6.4"]
+features = ["numpy==2.5.4", "scipy==1.18.1", "scikit-learn==1.9.1"]
 
 [tool.setuptools]
 packages = []
