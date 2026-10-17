@@ -1,0 +1,16 @@
+{
+  "version": "arm-v1",
+  "min_joint_counts": [25, 50, 100, 250],
+  "min_confidences": [0.7, 0.8, 0.9],
+  "min_lifts": [1.1, 1.25],
+  "min_correct_groups": [5, 20],
+  "selection": "validation macro F1 descending, fewer rules, higher joint support, confidence, lift and group floor; deterministic",
+  "ranking": "training confidence descending, joint support descending, shorter antecedent, item IDs, route",
+  "pruning": "logical implication; proper subset with at least equal same-route confidence; identical training coverage; ordered covering requiring one newly correct training row",
+  "fallback": "global training majority route",
+  "maximum_antecedent_length": 3,
+  "sources": [
+    "https://cdn.aaai.org/KDD/1998/KDD98-012.pdf",
+    "https://www.philippe-fournier-viger.com/spmf/AssociationRulesWithLift.php"
+  ]
+}

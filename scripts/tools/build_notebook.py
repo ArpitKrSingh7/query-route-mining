@@ -1,4 +1,4 @@
-"""Build a self-contained data notebook from the maintained standard-library scripts."""
+"""Build the preparation notebook from the maintained workflow scripts."""
 import json
 from pathlib import Path
 
@@ -323,6 +323,154 @@ development_split = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_4/split_tra
 development_v1_audit = development_split["build"](PROJECT_ROOT)
 """)
 add("markdown", """
+## Prepare features
+
+Fit transaction vocabulary and word/character TF-IDF on training. Transform validation without fitting.
+Requires the project's feature dependencies; artifacts stay local. No mining or classifiers run here.
+""")
+add("code", """
+feature_preparation = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_4/prepare_features.py"))
+feature_v1_audit = feature_preparation["build"](PROJECT_ROOT)
+""")
+add("markdown", """
+## Compare frequent itemset miners
+
+Use the approved local SPMF setup from the README. Compare training patterns and resources only.
+Existing frozen results are verified and reused; rules and classifiers are separate steps.
+""")
+add("code", """
+mining_results = PROJECT_ROOT / "artifacts/mining/v4"
+if (mining_results / "audit.json").exists():
+    mining_v1_audit = json.loads((mining_results / "audit.json").read_text(encoding="utf-8"))
+    for relative, expected in mining_v1_audit["input_sha256"].items():
+        with (PROJECT_ROOT / relative).open("rb") as handle:
+            assert hashlib.file_digest(handle, "sha256").hexdigest() == expected, relative
+    for relative, expected in mining_v1_audit["output_sha256"].items():
+        with (mining_results / relative).open("rb") as handle:
+            assert hashlib.file_digest(handle, "sha256").hexdigest() == expected, relative
+    print("Verified existing mining comparison; no miners rerun.")
+    print("All requested runs successful:", mining_v1_audit["all_requested_runs_complete"])
+    print(json.dumps(mining_v1_audit["summary"], indent=2))
+else:
+    mining_comparison = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/benchmark_miners.py"))
+    mining_v1_audit = mining_comparison["build"](PROJECT_ROOT)
+""")
+add("markdown", """
+## Verify and summarize mining
+
+Check matching pattern pools and support counts. Resource-limited outputs are excluded.
+Reuse checksummed verification/report files; no rules or classifiers are trained.
+""")
+add("code", """
+verification_dir = PROJECT_ROOT / "artifacts/mining/checks-v4"
+if (verification_dir / "verification.json").exists():
+    mining_verification = json.loads((verification_dir / "verification.json").read_text(encoding="utf-8"))
+    assert mining_verification["source_audit_sha256"] == hashlib.sha256((mining_results / "audit.json").read_bytes()).hexdigest()
+    for relative, expected in mining_verification["output_sha256"].items():
+        with (verification_dir / relative).open("rb") as handle:
+            assert hashlib.file_digest(handle, "sha256").hexdigest() == expected, relative
+else:
+    mining_verifier = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/verify_mining_results.py"))
+    mining_verification = mining_verifier["verify"](PROJECT_ROOT)
+report_dir = PROJECT_ROOT / "artifacts/mining/reports/v4"
+if (report_dir / "manifest.json").exists():
+    report_manifest = json.loads((report_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert report_manifest["source_audit_sha256"] == mining_verification["source_audit_sha256"]
+    for relative, expected in report_manifest["output_sha256"].items():
+        with (report_dir / relative).open("rb") as handle:
+            assert hashlib.file_digest(handle, "sha256").hexdigest() == expected, relative
+    mining_summary = json.loads((report_dir / "summary.json").read_text(encoding="utf-8"))
+else:
+    mining_reporter = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/summarize_benchmark.py"))
+    mining_summary = mining_reporter["summarize"](PROJECT_ROOT)
+print("Recommended mining default:", mining_summary["recommended_default"])
+""")
+add("markdown", """
+## Route rules
+
+Build training-only class association rules and choose thresholds using validation.
+The ARM-only baseline uses ordered matching rules and a training-majority fallback.
+The independent test set stays sealed.
+""")
+add("code", """
+arm_api = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/build_route_rules.py"))
+arm_dir = PROJECT_ROOT / "artifacts/arm/v1"
+arm_audit = arm_api["verify"](PROJECT_ROOT) if (arm_dir / "audit.json").exists() else arm_api["build"](PROJECT_ROOT)
+arm_model = json.loads((arm_dir / "model.json").read_text(encoding="utf-8"))
+print("Selected ARM setting:", arm_audit["selected_setting_id"])
+print("Rules:", arm_audit["rules"])
+print("Validation macro F1:", arm_model["selected_setting"]["validation"]["macro_f1"])
+""")
+add("markdown", """
+Check rule counts, predictions and feature alignment; inspect validation errors and source dependence.
+These are development estimates. Classifier fitting follows separately.
+""")
+add("code", """
+arm_checks = PROJECT_ROOT / "artifacts/arm/checks-v1/verification.json"
+if arm_checks.exists():
+    arm_verification = json.loads(arm_checks.read_text(encoding="utf-8"))
+    assert arm_verification["source_audit_sha256"] == arm_api["sha"](arm_dir / "audit.json")
+    assert arm_verification["verifier_sha256"] == arm_api["sha"](PROJECT_ROOT / "scripts/phase_5/verify_route_rules.py")
+else:
+    arm_verifier = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/verify_route_rules.py"))
+    arm_verification = arm_verifier["verify"](PROJECT_ROOT)
+arm_report_dir = PROJECT_ROOT / "artifacts/arm/reports/v1"
+if (arm_report_dir / "manifest.json").exists():
+    arm_report_manifest = json.loads((arm_report_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert arm_report_manifest["source_audit_sha256"] == arm_api["sha"](arm_dir / "audit.json")
+    assert arm_report_manifest["reporter_sha256"] == arm_api["sha"](PROJECT_ROOT / "scripts/phase_5/summarize_route_rules.py")
+    for relative, expected in arm_report_manifest["output_sha256"].items():
+        assert arm_api["sha"](arm_report_dir / relative) == expected, relative
+    arm_summary = json.loads((arm_report_dir / "summary.json").read_text(encoding="utf-8"))
+else:
+    arm_reporter = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/summarize_route_rules.py"))
+    arm_summary = arm_reporter["summarize"](PROJECT_ROOT)
+print("Validation rule coverage:", arm_summary["validation"]["rule_coverage"])
+""")
+add("markdown", """
+## Text classifier baselines
+
+Compare LinearSVC, L2 logistic regression and ComplementNB using the same frozen TF-IDF features.
+Fit on training only; validation selects settings. Mined-feature ablations and final testing follow later.
+""")
+add("code", """
+text_api = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/train_text_baselines.py"))
+text_dir = PROJECT_ROOT / "artifacts/classifiers/text-v1"
+text_audit = text_api["verify"](PROJECT_ROOT) if (text_dir / "audit.json").exists() else text_api["build"](PROJECT_ROOT)
+text_selected = json.loads((text_dir / "selected.json").read_text(encoding="utf-8"))
+for family, result in text_selected.items():
+    print(family, result["parameters"], "validation macro F1:", result["validation"]["macro_f1"])
+""")
+add("markdown", """
+Verify saved predictions and read the comparison, including source/context and supplied-evidence checks.
+Validation scores are development estimates; the independent test set remains sealed.
+""")
+add("code", """
+text_checks = PROJECT_ROOT / "artifacts/classifiers/checks-text-v1/verification.json"
+if text_checks.exists():
+    text_verification = json.loads(text_checks.read_text(encoding="utf-8"))
+    assert text_verification["source_audit_sha256"] == text_api["sha"](text_dir / "audit.json")
+    assert text_verification["verifier_sha256"] == text_api["sha"](PROJECT_ROOT / "scripts/phase_5/verify_text_baselines.py")
+else:
+    text_verifier = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/verify_text_baselines.py"))
+    text_verification = text_verifier["verify"](PROJECT_ROOT)
+text_report_dir = PROJECT_ROOT / "artifacts/classifiers/reports/text-v1"
+if (text_report_dir / "manifest.json").exists():
+    text_report_manifest = json.loads((text_report_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert text_report_manifest["source_audit_sha256"] == text_api["sha"](text_dir / "audit.json")
+    assert text_report_manifest["reporter_sha256"] == text_api["sha"](PROJECT_ROOT / "scripts/phase_5/summarize_text_baselines.py")
+    for relative, expected in text_report_manifest["reference_sha256"].items():
+        assert text_api["sha"](PROJECT_ROOT / relative) == expected, relative
+    for relative, expected in text_report_manifest["output_sha256"].items():
+        assert text_api["sha"](text_report_dir / relative) == expected, relative
+    text_summary = json.loads((text_report_dir / "summary.json").read_text(encoding="utf-8"))
+else:
+    text_reporter = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/summarize_text_baselines.py"))
+    text_summary = text_reporter["summarize"](PROJECT_ROOT)
+print("Leading text baseline on validation:", text_summary["leading_text_family"])
+print("Supplied-evidence checks:", text_summary["control_counts"])
+""")
+add("markdown", """
 ## Output
 
 Combined candidates are in `data/integrated/queries.csv`.
@@ -332,6 +480,10 @@ Additional sources stay separate in `data/prepared/`, with source adaptations an
 Document labels are policy-derived; public-query labels are model-reviewed. Neither is human-verified.
 The selected v1 pool is `data/training/v1/train.csv`; training and validation are in `data/development/v1/`.
 Fit features and mine patterns using training only. Use validation to select settings; keep the separate test set sealed.
+Prepared text features and transactions are in `artifacts/features/v1/`; mining results are in `artifacts/mining/v4/`.
+Route rules and validation results are in `artifacts/arm/v1/`; the report is in `artifacts/arm/reports/v1/`.
+Text-only baselines are in `artifacts/classifiers/text-v1/`; their report is in `artifacts/classifiers/reports/text-v1/`.
+Adding mined features follows separately.
 """)
 
 notebook = {"cells": cells, "metadata": {

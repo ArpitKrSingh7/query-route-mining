@@ -1,0 +1,33 @@
+{
+  "version": "mining-v4",
+  "runtime_manifest": "runtime-v4.json",
+  "runner_directory": "runner-v4",
+  "patch_build": "v3",
+  "spmf_version": "2.67a",
+  "spmf_url": "https://www.philippe-fournier-viger.com/spmf/spmf.jar",
+  "spmf_jar_name": "spmf-2.67.jar",
+  "spmf_sha256": "4aa468384693b2016b457ea310a08cc24aa83abd42d3169ad65b9027778dfe6a",
+  "spmf_bytes": 15907956,
+  "fpgrowth_patch": {
+    "name": "bounded-single-path-v1",
+    "git_blob": "395dd5c29a9aa2cfd5fc79529ba97b8ccd64106d",
+    "source_sha256": "5aaafbc6b3d7010c194f283e2a822d3cb251c3527d2b119eded96b6fe9c11a1e",
+    "source_url": "https://api.github.com/repos/philfv9/spmf-software/git/blobs/395dd5c29a9aa2cfd5fc79529ba97b8ccd64106d"
+  },
+  "eclat_patch": {
+    "name": "bounded-equal-tidset-v1",
+    "git_blob": "a15c1edf648f61beb4ec288328a190c69a19d015",
+    "source_sha256": "95d312aa6e02871fe94bf2a01def06a8331a1cb215f4fea21f150f0df888f2f1",
+    "source_url": "https://api.github.com/repos/philfv9/spmf-software/git/blobs/a15c1edf648f61beb4ec288328a190c69a19d015"
+  },
+  "algorithms": ["LCMFreq", "FPGrowth_itemsets", "Eclat"],
+  "support_counts": [250, 100, 50, 25],
+  "max_itemset_length": 3,
+  "repetitions": 3,
+  "java_options": ["-Djava.awt.headless=true", "-Xms64m", "-Xmx1024m", "-XX:+UseSerialGC", "-XX:ActiveProcessorCount=1"],
+  "timeout_seconds_per_run": 600,
+  "max_output_bytes_per_run": 536870912,
+  "max_artifact_bytes": 4294967296,
+  "memory_poll_seconds": 0.05,
+  "independent_support_samples_per_length": 256
+}

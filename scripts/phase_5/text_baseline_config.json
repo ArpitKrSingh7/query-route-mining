@@ -1,0 +1,19 @@
+{
+  "version": "text-baselines-v1",
+  "feature_source": "artifacts/features/v1",
+  "random_state": 17,
+  "thread_limit": 1,
+  "families": {
+    "LinearSVC": {"C": [0.1, 1.0, 10.0], "class_weight": [null, "balanced"], "tol": 0.0001, "max_iter": 10000},
+    "LogisticRegression": {"C": [0.1, 1.0, 10.0], "class_weight": [null, "balanced"], "solver": "lbfgs", "l1_ratio": 0.0, "tol": 0.0001, "max_iter": 2000},
+    "ComplementNB": {"alpha": [0.1, 1.0, 10.0], "norm": [false, true]}
+  },
+  "selection": "within each family: validation macro F1 descending; exact ties prefer stronger regularization/smoothing, then no class weighting or no CNB weight normalization",
+  "convergence_policy": "retry a ConvergenceWarning once with max_iter multiplied by five; exclude candidates still warning or failing; preserve both attempt records",
+  "scope": "fixed text-only features; no vocabulary refit, learned feature selection, mined features, calibration, two-stage routing or test evaluation",
+  "sources": [
+    "https://scikit-learn.org/stable/modules/generated/sklearn.svm.LinearSVC.html",
+    "https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.LogisticRegression.html",
+    "https://scikit-learn.org/stable/modules/generated/sklearn.naive_bayes.ComplementNB.html"
+  ]
+}

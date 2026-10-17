@@ -6,8 +6,9 @@ routing assistant requests to document retrieval, internet search, or a direct a
 **Status:** preparation, routing annotations, selected training dataset v1,
 grouped validation split and independent test set v1 are implemented.
 All 17,103 existing records have recorded model reviews, including 20 preserved
-exclusions. Labels are not human-verified. Mining and classifier experiments have
-not started. No accuracy improvement is claimed.
+exclusions. Labels are not human-verified. Training-only FIM, route rules and
+text-only classifier baselines are complete. Mined-feature comparisons and final
+independent testing follow separately.
 
 ## Setup
 
@@ -127,12 +128,76 @@ The independent test set must remain outside development decisions. Mining and
 classifier fitting have not started. Reruns verify identical outputs and refuse
 to overwrite changed or partial files.
 
-## Run the notebook
+## Test set
 
 The frozen test set has 3,000 examples, 1,000 per route. Its
 [specification](evaluation/test-set-v1.md) and
 [checksum manifest](evaluation/test-set-v1.manifest.json) are public; questions
 and labels stay local. Use it only after development choices are frozen.
+
+## Prepare features
+
+```powershell
+& '.\.venv\Scripts\python.exe' -B scripts/phase_4/prepare_features.py
+```
+
+Requires the `features` dependencies in `pyproject.toml` and the local development
+split. Settings are in `scripts/phase_4/feature_config.json`. Training fits the
+transaction vocabulary and word/character TF-IDF; validation is transform-only.
+Outputs and checksums stay in `artifacts/features/v1/`. Targets and row IDs are
+separate from features. Feature preparation itself runs no mining or classifiers.
+
+## Compare miners
+
+After approving the local SPMF download, provide an existing JDK executable:
+
+```powershell
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/setup_spmf.py --java 'C:\path\to\jdk\bin\java.exe'
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/benchmark_miners.py
+```
+
+SPMF stays in `.venv/tools/spmf/`. The comparison uses training transactions only:
+LCMFreq, FP-Growth and Eclat, support counts 250/100/50/25, maximum length three,
+and three repetitions. It checks matching patterns/supports and records time,
+peak process memory and failures. Settings are in `scripts/phase_5/spmf_config.json`;
+results stay in `artifacts/mining/`. Class association rules follow below.
+Local bounded-search corrections for FP-Growth/Eclat and regression checks are recorded in the mining audit.
+LCMFreq's input buffer is sized to the longest training transaction. The comparison
+selects FP-Growth as the practical default; Eclat cross-checks all pattern pools.
+LCMFreq timed out at count 25; partial outputs are excluded. Verified results and
+the short report are in `artifacts/mining/v4/` and `artifacts/mining/reports/v4/`.
+
+Build route rules, select thresholds on validation, then verify and summarize:
+
+```powershell
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/build_route_rules.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/verify_route_rules.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/summarize_route_rules.py
+```
+
+Rules use training-only joint support, confidence, lift and group counts. The
+48-setting validation search builds an ordered ARM-only baseline with a training
+majority fallback. This is a bounded CBA-inspired variant. Settings are in
+`scripts/phase_5/arm_config.json`; local results are in `artifacts/arm/v1/` and
+`artifacts/arm/reports/v1/`. Existing outputs are immutable; use
+`build_route_rules.py --verify` to check a completed build.
+
+## Compare text classifiers
+
+```powershell
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/train_text_baselines.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/verify_text_baselines.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/summarize_text_baselines.py
+```
+
+LinearSVC, L2 logistic regression and ComplementNB use the same frozen TF-IDF
+features. Six settings per family are fitted on training; validation selects one
+per family. Settings are in `scripts/phase_5/text_baseline_config.json`. Local
+models/results are in `artifacts/classifiers/text-v1/`; reports are in
+`artifacts/classifiers/reports/text-v1/`. Use `train_text_baselines.py --verify`
+for a completed build. Mined-feature ablations and final testing follow separately.
+
+## Run the notebook
 
 ```powershell
 & '.\.venv\Scripts\python.exe' -m jupyterlab
@@ -148,7 +213,8 @@ a fresh Jupyter installation has not been tested in this project.
 - `scripts/phase_1/`: download, clean, and prepare the datasets.
 - `scripts/phase_2/`: integrate the prepared tables and review metadata.
 - `scripts/phase_3/`: review routes, adapt source inputs and select the training pool.
-- `scripts/phase_4/`: audit dependencies and separate training from validation.
+- `scripts/phase_4/`: grouped splits and training-fitted feature preparation.
+- `scripts/phase_5/`: FIM, route rules, text classifiers and validation checks.
 - `scripts/tools/`: notebook generation and validation helpers.
 - `notebooks/data_preparation.ipynb`: one executable walkthrough.
 - `data/`: local datasets and generated outputs, excluded from Git.
