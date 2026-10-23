@@ -537,6 +537,22 @@ else:
 print("Leading development result:", ablation_summary["leader_family"], ablation_summary["leader_variant"])
 """)
 add("markdown", """
+## Routing behaviour check
+
+The optional local diagnostic compares saved routers across supplied-text and wording changes.
+It is a development check; final test data stays sealed.
+""")
+add("code", """
+diagnostic_path = PROJECT_ROOT / "artifacts/diagnostics/v1/summary.json"
+if diagnostic_path.exists():
+    diagnostic_summary = json.loads(diagnostic_path.read_text(encoding="utf-8"))
+    for name, result in diagnostic_summary.items():
+        print(name, "accuracy:", round(result["accuracy"], 4),
+              "complete families:", result["complete_families"], "/", result["families"])
+else:
+    print("Local diagnostic has not been run; see README for the command.")
+""")
+add("markdown", """
 ## Output
 
 Combined candidates are in `data/integrated/queries.csv`.
@@ -550,7 +566,7 @@ Prepared text features and transactions are in `artifacts/features/v1/`; mining 
 Route rules and validation results are in `artifacts/arm/v1/`; the report is in `artifacts/arm/reports/v1/`.
 Text-only baselines are in `artifacts/classifiers/text-v1/`; their report is in `artifacts/classifiers/reports/text-v1/`.
 Mined-feature comparisons are in `artifacts/ablations/classifiers-v1/`; their report is in `artifacts/ablations/reports/v1/`.
-The encoder benchmark and final testing follow separately.
+Routing diagnostics are in `artifacts/diagnostics/v1/`; final testing follows development.
 """)
 
 notebook = {"cells": cells, "metadata": {

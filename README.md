@@ -7,8 +7,8 @@ routing assistant requests to document retrieval, internet search, or a direct a
 grouped validation split and independent test set v1 are implemented.
 All 17,103 existing records have recorded model reviews, including 20 preserved
 exclusions. Labels are not human-verified. Training-only FIM, route rules,
-text baselines and mined-feature comparisons are complete. The encoder benchmark
-and final independent testing follow separately.
+text baselines and mined-feature comparisons are complete. Development checks of
+supplied information and wording are next; final independent testing follows separately.
 
 ## Setup
 
@@ -212,7 +212,17 @@ FIM conditions are selected from training only; ARM reuses the earlier selected
 bank. Nine feature variants use the same classifier grid. Settings are in
 `scripts/phase_5/ablation_config.json`; results stay in `artifacts/ablations/`.
 Builders preserve existing versions; use `--verify` for completed outputs.
-The encoder benchmark and final test evaluation follow separately.
+Final test evaluation follows development checks.
+
+## Check routing behaviour
+
+```powershell
+& '.\.venv\Scripts\python.exe' -B scripts/phase_6/check_routing.py --examples data/development/diagnostic-v1/examples.json --output artifacts/diagnostics/v1
+```
+
+Uses local development examples and saved models; does not retrain. Reports compare
+correctness, paraphrases and changes in supplied information. Examples and detailed
+results remain local. This targeted check is separate from the frozen final test.
 
 ## Run the notebook
 
