@@ -471,6 +471,72 @@ print("Leading text baseline on validation:", text_summary["leading_text_family"
 print("Supplied-evidence checks:", text_summary["control_counts"])
 """)
 add("markdown", """
+## Mined-feature comparisons
+
+Prepare pattern/rule conditions and raw-feature controls using training only.
+The existing rule bank was selected in the earlier development step.
+""")
+add("code", """
+mined_feature_api = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/prepare_mined_features.py"))
+ablation_config = json.loads((PROJECT_ROOT / "scripts/phase_5/ablation_config.json").read_text(encoding="utf-8"))
+mined_feature_dir = PROJECT_ROOT / ablation_config["feature_artifact"]
+mined_feature_audit = mined_feature_api["verify"](PROJECT_ROOT) if (mined_feature_dir / "audit.json").exists() else mined_feature_api["build"](PROJECT_ROOT)
+print({variant: info["columns"] for variant, info in mined_feature_audit["variants"].items()})
+""")
+add("markdown", """
+Check every auxiliary column and the shared raw-item control before classifier fitting.
+""")
+add("code", """
+mined_feature_checks_path = PROJECT_ROOT / "artifacts/ablations/checks-v1/features.json"
+if mined_feature_checks_path.exists():
+    mined_feature_checks = json.loads(mined_feature_checks_path.read_text(encoding="utf-8"))
+    assert mined_feature_checks["source_audit_sha256"] == mined_feature_api["sha"](mined_feature_dir / "audit.json")
+    assert mined_feature_checks["verifier_sha256"] == mined_feature_api["sha"](PROJECT_ROOT / "scripts/phase_5/verify_mined_features.py")
+else:
+    mined_feature_verifier = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/verify_mined_features.py"))
+    mined_feature_checks = mined_feature_verifier["verify"](PROJECT_ROOT)
+print("Auxiliary columns independently checked:", mined_feature_checks["all_binary_columns_independently_checked"])
+""")
+add("markdown", """
+Compare the same classifier grid with patterns, rule conditions, both and raw controls.
+Reuse the text-only baseline. Validation selects settings; the test set stays sealed.
+""")
+add("code", """
+ablation_api = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/train_mined_ablations.py"))
+ablation_dir = PROJECT_ROOT / "artifacts/ablations/classifiers-v1"
+ablation_audit = ablation_api["verify"](PROJECT_ROOT) if (ablation_dir / "audit.json").exists() else ablation_api["build"](PROJECT_ROOT)
+print("Completed ablation candidates:", ablation_audit["completed_candidates"], "/", ablation_audit["requested_candidates"])
+""")
+add("markdown", """
+Verify saved predictions and normalization, then compare gains against the raw controls.
+The semantic encoder benchmark follows separately.
+""")
+add("code", """
+ablation_checks_path = PROJECT_ROOT / "artifacts/ablations/checks-v1/classifiers.json"
+if ablation_checks_path.exists():
+    ablation_checks = json.loads(ablation_checks_path.read_text(encoding="utf-8"))
+    assert ablation_checks["source_audit_sha256"] == ablation_api["sha"](ablation_dir / "audit.json")
+    assert ablation_checks["verifier_sha256"] == ablation_api["sha"](PROJECT_ROOT / "scripts/phase_5/verify_mined_ablations.py")
+else:
+    ablation_verifier = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/verify_mined_ablations.py"))
+    ablation_checks = ablation_verifier["verify"](PROJECT_ROOT)
+ablation_report_dir = PROJECT_ROOT / "artifacts/ablations/reports/v1"
+if (ablation_report_dir / "manifest.json").exists():
+    ablation_manifest = json.loads((ablation_report_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert ablation_manifest["source_audit_sha256"] == ablation_api["sha"](ablation_dir / "audit.json")
+    assert ablation_manifest["feature_audit_sha256"] == ablation_api["sha"](mined_feature_dir / "audit.json")
+    assert ablation_manifest["reporter_sha256"] == ablation_api["sha"](PROJECT_ROOT / "scripts/phase_5/summarize_mined_ablations.py")
+    for relative, expected in ablation_manifest["reference_sha256"].items():
+        assert ablation_api["sha"](PROJECT_ROOT / relative) == expected, relative
+    for relative, expected in ablation_manifest["output_sha256"].items():
+        assert ablation_api["sha"](ablation_report_dir / relative) == expected, relative
+    ablation_summary = json.loads((ablation_report_dir / "summary.json").read_text(encoding="utf-8"))
+else:
+    ablation_reporter = runpy.run_path(str(PROJECT_ROOT / "scripts/phase_5/summarize_mined_ablations.py"))
+    ablation_summary = ablation_reporter["summarize"](PROJECT_ROOT)
+print("Leading development result:", ablation_summary["leader_family"], ablation_summary["leader_variant"])
+""")
+add("markdown", """
 ## Output
 
 Combined candidates are in `data/integrated/queries.csv`.
@@ -483,7 +549,8 @@ Fit features and mine patterns using training only. Use validation to select set
 Prepared text features and transactions are in `artifacts/features/v1/`; mining results are in `artifacts/mining/v4/`.
 Route rules and validation results are in `artifacts/arm/v1/`; the report is in `artifacts/arm/reports/v1/`.
 Text-only baselines are in `artifacts/classifiers/text-v1/`; their report is in `artifacts/classifiers/reports/text-v1/`.
-Adding mined features follows separately.
+Mined-feature comparisons are in `artifacts/ablations/classifiers-v1/`; their report is in `artifacts/ablations/reports/v1/`.
+The encoder benchmark and final testing follow separately.
 """)
 
 notebook = {"cells": cells, "metadata": {

@@ -6,9 +6,9 @@ routing assistant requests to document retrieval, internet search, or a direct a
 **Status:** preparation, routing annotations, selected training dataset v1,
 grouped validation split and independent test set v1 are implemented.
 All 17,103 existing records have recorded model reviews, including 20 preserved
-exclusions. Labels are not human-verified. Training-only FIM, route rules and
-text-only classifier baselines are complete. Mined-feature comparisons and final
-independent testing follow separately.
+exclusions. Labels are not human-verified. Training-only FIM, route rules,
+text baselines and mined-feature comparisons are complete. The encoder benchmark
+and final independent testing follow separately.
 
 ## Setup
 
@@ -195,7 +195,24 @@ features. Six settings per family are fitted on training; validation selects one
 per family. Settings are in `scripts/phase_5/text_baseline_config.json`. Local
 models/results are in `artifacts/classifiers/text-v1/`; reports are in
 `artifacts/classifiers/reports/text-v1/`. Use `train_text_baselines.py --verify`
-for a completed build. Mined-feature ablations and final testing follow separately.
+for a completed build. Mined-feature comparisons are below; final testing follows separately.
+
+## Compare mined features
+
+```powershell
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/prepare_mined_features.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/verify_mined_features.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/train_mined_ablations.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/verify_mined_ablations.py
+& '.\.venv\Scripts\python.exe' -B scripts/phase_5/summarize_mined_ablations.py
+```
+
+Compare text plus patterns, rule conditions, both and raw-feature controls.
+FIM conditions are selected from training only; ARM reuses the earlier selected
+bank. Nine feature variants use the same classifier grid. Settings are in
+`scripts/phase_5/ablation_config.json`; results stay in `artifacts/ablations/`.
+Builders preserve existing versions; use `--verify` for completed outputs.
+The encoder benchmark and final test evaluation follow separately.
 
 ## Run the notebook
 

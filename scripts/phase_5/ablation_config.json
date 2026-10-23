@@ -1,0 +1,25 @@
+{
+  "version": "ablations-v1",
+  "feature_artifact": "artifacts/ablations/features-v2",
+  "fim": {
+    "minimum_training_count": 25,
+    "minimum_training_groups": 20,
+    "maximum_training_fraction": 0.95,
+    "feature_counts": [1000, 5000],
+    "antecedent_lengths": [2, 3],
+    "ranking": "training support descending, shorter antecedent, ascending item IDs",
+    "pruning": "logical implication; training coverage identical to a singleton or already selected pattern",
+    "labels_used_for_feature_selection": false
+  },
+  "auxiliary_block_weight": 1.0,
+  "normalization": "binary auxiliary columns, L2 per example over their union; append to unchanged TF-IDF without final normalization",
+  "variants": [
+    "text-shape", "text-items", "text-fim1000", "text-fim5000", "text-arm",
+    "text-both1000", "text-both5000", "text-items-fim1000", "text-items-fim5000"
+  ],
+  "combination": "union conditions; exact antecedent and equal training-coverage duplicates collapsed in every bank including raw controls, shorter antecedent then item IDs preferred; one auxiliary normalization",
+  "classifiers": "same frozen 6-candidate-per-family grid and convergence/tie policy as text_baseline_config.json",
+  "selection": "validation macro F1 within each variant/family; overall comparisons prefer text-only then fewer auxiliary columns on exact score ties",
+  "scope": "162 new fits, no new text-only fits; no post-result search expansion, test evaluation, encoder or two-stage routing",
+  "source": "https://scikit-learn.org/stable/modules/generated/sklearn.preprocessing.normalize.html"
+}
