@@ -5,7 +5,7 @@ A data mining and predictive routing study for classifying assistant requests in
 - **Course:** CS5010 / 25CS5002 (Analytics and Systems of Big Data)
 - **Team Members:** Faraz Nezami (CS23I1031), Arpit Kumar Singh (CS23I1022), Abdur Rahim (CS23I1019), Ayush Mishra (CS23I1058)
 - **Repository:** [https://github.com/ArpitKrSingh7/query-route-mining](https://github.com/ArpitKrSingh7/query-route-mining)
-- **Final Deliverables:** [Final Report (PDF)](reports/Query_Route_Mining_Final_Report.pdf) | [Markdown Report](reports/Query_Route_Mining_Final_Report.md) | [HTML Report](reports/Query_Route_Mining_Final_Report.html)
+- **Final Deliverables:** [Combined Final Report (PDF)](reports/Query_Route_Mining_Final_Report.pdf) | [Mid-Sem LaTeX Paper (PDF)](reports/report.pdf) | [End-Sem LaTeX Source](reports/Query_Route_Mining_EndSem.tex) | [Markdown Summary](reports/Query_Route_Mining_Final_Report.md)
 
 **Status:** Both **Mid-Semester** (Phases 1-6: data integration across 7 sources, SPMF FIM benchmark, CBA-inspired ARM, Sklearn TF-IDF baselines, 162 mined-feature ablations, 120-case routing diagnostic) and **End-Semester** (Phase 7 in **PySpark 3.5.3**: `FPGrowth`, Spark RDD `DIC`, `A-Close` CFI / `Pincer-Search` MFI + CFI rules, `KMeans`, `BisectingKMeans`, Spark RDD `DBSCAN`, Cosine `BRPLSH` / Jaccard `MinHashLSH` 5-NN, `DecisionTree`, `RandomForest`, `NaiveBayes`, `MultilayerPerceptron` FFN+BPN, and `Schema GA + Bucket-Brigade`) are implemented and verified end-to-end.
 
@@ -66,7 +66,7 @@ python3 -B scripts/phase_5/train_mined_ablations.py
 python3 -B scripts/phase_5/summarize_mined_ablations.py
 python3 -B scripts/phase_6/check_routing.py --examples data/development/diagnostic-v1/examples.json --output artifacts/diagnostics/v1
 
-# 3. Run the End-Sem PySpark pipeline (Stages 1-5) and regenerate MD/HTML/PDF reports:
+# 3. Run the End-Sem PySpark pipeline (Stages 1-5) and compile LaTeX + Markdown reports:
 python3 -B scripts/phase_7_pyspark/run_endsem_pipeline.py
 python3 -B scripts/phase_7_pyspark/generate_final_report.py
 ```
@@ -298,7 +298,7 @@ a fresh Jupyter installation has not been tested in this project.
 - `scripts/phase_6/`: 120-case routing behavior diagnostic (`check_routing.py`).
 - `scripts/phase_7_pyspark/`: End-Semester **PySpark 3.5.3** pipeline (`spark_utils.py`, `spark_pattern_mining.py`, `spark_clustering_similarity.py`, `spark_classifiers_explain.py`, `run_endsem_pipeline.py`, `generate_final_report.py`).
 - `evaluation/`: test set spec and routing diagnostic spec.
-- `reports/`: combined Mid-Sem + End-Sem final report (`Query_Route_Mining_Final_Report.pdf`, `.md`, `.html`).
+- `reports/`: Mid-Sem submission (`report.pdf`), End-Sem LaTeX source (`Query_Route_Mining_EndSem.tex`), merged LaTeX PDF (`Query_Route_Mining_Final_Report.pdf`), and Markdown summary (`Query_Route_Mining_Final_Report.md`).
 - `scripts/tools/`: notebook generation and validation helpers.
 - `notebooks/data_preparation.ipynb`: executable preparation walkthrough.
 - `data/` & `artifacts/`: local datasets, SPMF jars, and generated logs/plots (excluded from Git).

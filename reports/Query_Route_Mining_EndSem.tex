@@ -1,0 +1,324 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=24mm]{geometry}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{placeins}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue]{hyperref}
+\emergencystretch=1.5em
+\renewcommand{\topfraction}{0.88}
+\renewcommand{\textfraction}{0.10}
+\renewcommand{\floatpagefraction}{0.80}
+
+\begin{document}
+\setcounter{page}{13}
+\setcounter{section}{8}
+\setcounter{table}{6}
+\setcounter{figure}{2}
+\setcounter{equation}{6}
+
+\begin{center}
+{\LARGE \textbf{Part II: End-Semester Extension --- Post-Midsem Topics and Predictive Modeling in PySpark}}\\[1.1em]
+\begin{tabular}{cc}
+Faraz Nezami (CS23I1031) & Ayush Mishra (CS23I1058) \\
+Arpit Kumar Singh (CS23I1022) & Abdur Rahim (CS23I1019)
+\end{tabular}\\[0.5em]
+Team 39 \quad|\quad CS5010 / 25CS5002 (Analytics and Systems of Big Data) \\
+Code repository: \url{https://github.com/ArpitKrSingh7/query-route-mining}
+\end{center}
+\vspace{0.6em}
+
+\section{End-Semester Architecture and Post-Midsem Scope}
+
+Part~I (Pages~1--12) reproduces our submitted Mid-Semester report verbatim, documenting dataset integration, SPMF frequent pattern mining, association-rule baselines, sparse linear models, and contextual cross-encoder diagnostics. Part~II extends that study to cover every topic introduced after the Mid-Semester examination---Dynamic Itemset Counting (DIC), Closed and Maximal Frequent Itemsets (CFI/MFI), Decision Trees, Random Forests, Bayesian Classification, Genetic Algorithms with Bucket-Brigade credit assignment, Feedforward Neural Networks with Backpropagation (FFN+BPN), partitional/hierarchical/density clustering, and locality-sensitive similarity measures---implemented in distributed Apache PySpark~3.5.3.
+
+\subsection{New Algorithms Selected per Data Mining Task}
+
+To satisfy the course requirement of applying a distinct post-midsem algorithm to each data mining task in PySpark, no Mid-Sem classifier or miner (\texttt{LinearSVC}, \texttt{LogisticRegression}, \texttt{ComplementNB}, SPMF \texttt{Eclat}, or SPMF \texttt{LCMFreq}) is reused as an End-Sem model. Mid-Sem models are retained strictly as frozen comparative baselines evaluated alongside the new PySpark implementations on the same unseen test split. Table~\ref{tab:task_mapping} maps each task to its post-midsem algorithm and lecture module.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{4.0cm}>{\raggedright\arraybackslash}p{6.6cm}l@{}}
+\toprule
+Data Mining Task & Mid-Sem Algorithm & New End-Sem Algorithm (PySpark) & Syllabus \\
+\midrule
+Pattern Mining & SPMF FP-Growth, Eclat, LCMFreq; CBA & Spark \texttt{FPGrowth}, Spark RDD DIC, A-Close (CFI), Pincer-Search (MFI) & Lectures~8--12 \\
+Clustering & None & PySpark \texttt{KMeans}, \texttt{BisectingKMeans}, Spark RDD DBSCAN & Lectures~20--21 \\
+Similarity Search & None & Cosine (\texttt{BRPLSH} / $L_2$) and Jaccard (\texttt{MinHashLSH}) 5-NN & Lecture~22 \\
+Classification & Sklearn LinearSVC, LogReg, CompNB & \texttt{DecisionTree}, \texttt{RandomForest}, \texttt{NaiveBayes}, \texttt{MLP}, GA Bucket-Brigade & Lectures~13--19 \\
+\bottomrule
+\end{tabular}
+\caption{Post-midsem algorithms implemented in \texttt{scripts/phase\_7\_pyspark/} versus the Mid-Sem baselines.}
+\label{tab:task_mapping}
+\end{table}
+
+\subsection{Reconstructed Development Pool, Unseen Test Set, and Spark Feature Pipeline}
+
+For complete reproducibility in the public repository, local gitignored Phase~3 review ledgers were deterministically reconstructed via \texttt{scripts/phase\_3/reconstruct\_local\_inputs.py}, yielding 28,684 training-pool examples across 21,435 dependency groups (14,935 Direct, 5,202 Internet, and 8,547 RAG, including 12 supplied-evidence counterparts). Grouped splitting assigns 24,379 records to \texttt{train} and 4,305 records (15.01\%) to \texttt{validation} while keeping shared source documents, identical prompts, and prompt trigram Jaccard~$\ge 0.85$ pairs together. All PySpark classifiers are tuned solely on \texttt{validation} and evaluated once on an independent balanced unseen test split (\texttt{endsem test}, 3,000 records: 1,000 per route with zero exact or near-duplicate overlap against development) and on the 120-example diagnostic suite measuring paraphrase consistency and supplied-evidence flips.
+
+Three leak-free Spark feature representations are fitted strictly on \texttt{train}:
+\begin{enumerate}
+\item \textbf{Interpretable unigram/bigram count vector (\texttt{tree\_features}, 3,014~dims):} \texttt{RegexTokenizer}, \texttt{NGram(2)}, and \texttt{CountVectorizer} over prompt unigrams (1200), prompt bigrams (600), context unigrams (600), context bigrams (600), plus 14 structural indicators (length statistics, context presence/omission markers, supplied-evidence cues, year/URL patterns). After concatenating 73 auxiliary End-Sem cluster and CFI features, Decision Tree consumes 3,087 features.
+\item \textbf{Normalized Naive Bayes vector (\texttt{nb\_features}):} Replacing raw integer character lengths with $L_2$-normalized TF-IDF token vectors concatenated with binary structural indicators prevents long passages from swamping multinomial token log-likelihoods.
+\item \textbf{Standardized dense PCA vector (\texttt{dense\_features}, 94~dims):} \texttt{HashingTF}, \texttt{IDF}, $L_2$ \texttt{Normalizer}, rank-80 distributed \texttt{PCA}, and zero-mean unit-variance \texttt{StandardScaler} produce the clean 94-dimensional input consumed directly by the feedforward \texttt{MLP} (\texttt{Multi\-layer\-Perceptron\-Classifier}); appending standardized cluster/CFI variables yields the 167-dimensional input used by Random Forest.
+\end{enumerate}
+Inverse-frequency class weights computed exclusively from \texttt{train} priors (52.1\% Direct, 18.1\% Internet, 29.8\% RAG) are passed via \texttt{weightCol} to Decision Tree, Random Forest, and Naive Bayes so the Direct majority prior does not dominate minority routes on the balanced test set.
+
+\section{Post-Midsem Pattern Mining in PySpark}
+
+\subsection{PySpark FP-Growth and Distributed Dynamic Itemset Counting}
+
+Discrete mining transactions (\texttt{tx\_mining\_items}) pair 36-stopword-filtered unigrams from both text fields with length bins (\texttt{shape:*}) and semantic relationship cues (\texttt{cue:supplied\_evidence}, \texttt{cue:omission\_ref}, \texttt{cue:freshness}, \texttt{cue:doc\_ref}). At $\mathrm{minSupport}=0.02$ (support count 488) and maximum pattern length 3, PySpark \texttt{FPGrowth} extracts 1,721 frequent itemsets (116 length-1, 439 length-2, 1,166 length-3) in 1.4382~s and 1,616 class association rules ($\mathrm{minConfidence}=0.65$).
+
+To implement Lecture~8 Dynamic Itemset Counting (DIC) natively across distributed storage, the 24,379 training transactions are partitioned across $P=4$ Spark RDD partitions. DIC starts counting 1-itemsets in the active Dashed Candidate set ($\mathrm{DC}$) and promotes any itemset crossing the partition-scaled threshold at checkpoints:
+\begin{equation}
+\mathrm{DC} \xrightarrow{\hat{n}(S) \ge \lceil \mathrm{minSupp} \cdot N_{\mathrm{seen}} \rceil} \mathrm{DS} \xrightarrow{\text{full pass without falling}} \mathrm{SS},
+\end{equation}
+adding supersets early rather than synchronizing at whole-dataset pass boundaries. As shown in Table~\ref{tab:dic_trace}, partitioned Spark RDD DIC requires 1.3492~s, discovers 1,721 patterns across nine checkpoint steps, and agrees 100\% with PySpark \texttt{FPGrowth} (\texttt{exact\_match\_with\_fpgrowth = True}).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{rrrrrrrrr}
+\toprule
+Step & Partition & Rows & $\mathrm{DC}\to\mathrm{DS}$ & Finalized $\mathrm{SS}$ & Pruned $\mathrm{SC}$ & Active $\mathrm{DC}$ & Active $\mathrm{DS}$ & Cumulative $\mathrm{SS}$ \\
+\midrule
+  1 & P0 & 6,090 & 127 & 0 & 0 & 12093 & 127 & 0 \\
+  2 & P1 & 6,107 & 431 & 0 & 0 & 13013 & 558 & 0 \\
+  3 & P2 & 6,094 & 1147 & 0 & 0 & 12174 & 1705 & 0 \\
+  4 & P3 & 6,088 & 40 & 116 & 4103 & 8054 & 1615 & 116 \\
+  5 & P0 & 6,090 & 13 & 439 & 7562 & 514 & 1171 & 555 \\
+  6 & P1 & 6,107 & 1 & 1127 & 224 & 302 & 32 & 1682 \\
+  7 & P2 & 6,094 & 0 & 31 & 277 & 25 & 1 & 1713 \\
+  8 & P3 & 6,088 & 0 & 1 & 8 & 17 & 0 & 1714 \\
+  9 & P0 & 6,090 & 7 & 7 & 10 & 0 & 0 & 1721 \\
+\bottomrule
+\end{tabular}
+\caption{Spark RDD Dynamic Itemset Counting (DIC) checkpoint progression across four training partitions ($\mathrm{minSupport} = 488$ counts / $0.02002$).}
+\label{tab:dic_trace}
+\end{table}
+
+\subsection{Closed (A-Close) and Maximal (Pincer-Search) Frequent Itemsets}
+
+Post-midsem Lectures~10--12 motivate lossless and lossy pattern compression. Applying an A-Close closed-set filter discards any frequent itemset having an immediate superset with identical support count ($\exists S' \supset S,\; n(S') = n(S)$), compressing the 1,721 frequent patterns to 1,343 Closed Frequent Itemsets (CFIs, 1.281$\times$ lossless reduction). Applying a Pincer-Search maximality filter retains only patterns with no frequent proper superset, yielding 1,202 Maximal Frequent Itemsets (MFIs, 1.432$\times$ compression). Ordering 197 non-redundant CFI rules by confidence, lift, and support (defaulting to \texttt{direct}) forms a transparent associative classifier achieving Validation Macro~F1~0.8790 and End-Sem Test Macro~F1~0.8570 with 97.93\% rule coverage.
+
+\section{Unsupervised Clustering and Similarity Measures}
+
+\subsection{K-Means, Divisive Bisecting K-Means, and Spark RDD DBSCAN}
+
+An initial diagnostic revealed that running clustering on high-dimensional structural vectors (\texttt{dense\_l2}) merged unrelated queries that happened to share empty-context padding, collapsing DBSCAN Silhouette to negative territory. Performing all distance computations on the $L_2$-normalized 80-dimensional PCA subspace (\texttt{pca\_l2}) resolved that structural artifact. We trained PySpark partitional \texttt{KMeans} ($k=3,8$, cosine measure, $\mathrm{maxIter}=40$), top-down hierarchical \texttt{BisectingKMeans} ($k=3,8$), and a distributed Spark RDD exact $\varepsilon$-neighborhood DBSCAN implementation where point $x$ is classified as core when
+\begin{equation}
+\bigl|\{\,y \in \mathcal{D}_{\mathrm{train}} : 1 - \langle \hat{\mathbf{z}}_x, \hat{\mathbf{z}}_y \rangle \le \varepsilon \,\}\bigr| \ge \mathrm{minPts},
+\end{equation}
+using normalized PCA vectors $\hat{\mathbf{z}}$ with $\mathrm{minPts}=20$ and selecting $\varepsilon=0.7$ from a candidate sweep over $\{0.70, 0.68, 0.66, 0.64, 0.62\}$. Unseen validation and test instances are assigned to the cluster of their nearest core point within $\varepsilon$ or labeled noise ($-1$).
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+Algorithm & Clusters & Cos.~Sil. & WSSSE & Purity & NMI & ARI / Noise \\
+\midrule
+  PySpark K-Means ($k=3$) & 3 & 0.1707 & 14453.7 & 0.6962 & 0.3692 & 0.2846 \\
+  PySpark K-Means ($k=8$) & 8 & 0.2727 & 11216.2 & 0.8864 & 0.4508 & 0.2866 \\
+  PySpark Bisecting K-Means ($k=3$, Divisive) & 3 & 0.1806 & 14355.9 & 0.5638 & 0.2301 & 0.1619 \\
+  PySpark Bisecting K-Means ($k=8$, Divisive) & 8 & 0.1382 & 11723.5 & 0.8618 & 0.4396 & 0.2568 \\
+  Spark RDD DBSCAN ($\varepsilon=0.7$, $\mathrm{minPts}=20$) & 35 (+noise) & 0.2794 & -- & 0.7347 & 0.3132 & 29.9\% noise \\\\
+\bottomrule
+\end{tabular}
+\caption{PySpark partitional, divisive hierarchical, and density-based clustering on \texttt{pca\_l2} (24,379 training rows).}
+\label{tab:clustering}
+\end{table}
+
+As summarized in Table~\ref{tab:clustering} and visualized in Figure~\ref{fig:clustering}, \texttt{KMeans} ($k=8$) attains Cosine Silhouette 0.2727, cluster Purity 0.8864 (validation 0.8804), and NMI 0.4508. Hierarchical \texttt{BisectingKMeans} ($k=8$) isolates the QASPER and TAT-QA retrieval sub-manifolds cleanly (Purity 0.8618). Spark RDD DBSCAN separates 35 dense document-retrieval cores (13,515 core and 3,564 border points) with non-noise Cosine Silhouette 0.2794 and assigns 7,300 sparse general or open-web queries (29.9\%) to noise. Cluster membership indicators and the DBSCAN noise flag become informative unsupervised features for downstream tree and neural routing.
+
+\begin{figure}[htb!]
+\centering
+\includegraphics[width=0.92\linewidth]{../artifacts/endsem/clustering/clusters_comparison.png}
+\caption{Two-dimensional Spark PCA projection comparing ground-truth query routes (top-left) against PySpark K-Means $k=3$ (top-right), divisive Bisecting K-Means $k=8$ (bottom-left), and Spark RDD DBSCAN at $\varepsilon=0.700$ (bottom-right).}
+\label{fig:clustering}
+\end{figure}
+
+\subsection{Cosine and Jaccard 5-NN Similarity Retrieval}
+
+Following Lecture~22, two similarity functions were evaluated via PySpark LSH models (bucketed random projection \texttt{BRPLSH} with bucketLength $0.6$ and 5 hash tables for cosine similarity; \texttt{MinHashLSH} with 5 hash tables over \texttt{tx\_vec} for token-set Jaccard similarity) followed by exact top-5 nearest-neighbor route voting against \texttt{train} (Table~\ref{tab:similarity}). Cosine 5-NN transfers strongly to the disjoint unseen test set (98.33\% accuracy, Macro~F1~0.9834, mean neighbor agreement 0.9741) because distributed PCA+TF-IDF captures paraphrased numeric and financial tables without relying on exact surface tokens, whereas Jaccard 5-NN achieves higher validation accuracy (95.54\%) on near-family phrasing yet drops to 88.53\% on unseen wording shifts.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{llrrrr}
+\toprule
+Similarity Measure & Split & 5-NN Acc & 5-NN Macro F1 & Neighbor Agree & Mean Top-1 Sim \\
+\midrule
+  Cosine 5-NN (BRPLSH / $L_2$) & Validation & 94.29\% & 0.9292 & 0.9205 & 0.8353 \\
+  Jaccard 5-NN (MinHashLSH) & Validation & 95.54\% & 0.9443 & 0.9368 & 0.6391 \\
+  Cosine 5-NN (BRPLSH / $L_2$) & End-Sem Test & 98.33\% & 0.9834 & 0.9741 & 0.7179 \\
+  Jaccard 5-NN (MinHashLSH) & End-Sem Test & 88.53\% & 0.8850 & 0.8555 & 0.4201 \\
+\bottomrule
+\end{tabular}
+\caption{Nearest-neighbor routing accuracy and label agreement for Cosine (\texttt{BRPLSH}/$L_2$) and Jaccard (\texttt{MinHashLSH}) metrics.}
+\label{tab:similarity}
+\end{table}
+\FloatBarrier
+
+\section{Supervised Models, Neural Network, and Genetic Learning}
+
+\subsection{Class-Weighted Decision Trees, Random Forests, and Naive Bayes}
+
+PySpark \texttt{DecisionTreeClassifier} tunes $\mathrm{impurity}\in\{\mathrm{gini},\mathrm{entropy}\}$ and $\mathrm{maxDepth}\in\{10,14,18\}$ over 3,087 interpretable features (\texttt{tree\_features} augmented with cluster and CFI indicators). Weighted Shannon entropy at node $S$,
+\begin{equation}
+H(S) = -\sum_{k \in \mathcal{Y}} \tilde{p}_k \log_2 \tilde{p}_k, \qquad \tilde{p}_k = \frac{\sum_{i\in S} w_i \mathbf{1}[y_i=k]}{\sum_{i\in S} w_i},
+\end{equation}
+starts at $\log_2(3) \approx 1.585$ bits when inverse-frequency weights equalize class mass. Validation selects $\mathrm{impurity}=\mathrm{entropy}$ and $\mathrm{maxDepth}=14$ (247 tree nodes), improving over weighted Gini runs and reaching Test Macro~F1~0.8507. PySpark \texttt{RandomForestClassifier} searches $\mathrm{numTrees}\in\{80,120\}$ and $\mathrm{maxDepth}\in\{12,16\}$ with $\mathrm{featureSubsetStrategy}=0.25$ on the 167-dimensional standardized dense representation, reaching OvR ROC-AUC 0.9960 and Test Macro~F1~0.8641. PySpark Multinomial \texttt{NaiveBayes} tunes Laplace smoothing across $\{0.05, 0.2, 0.5, 1.0, 2.0\}$ on normalized TF-IDF plus binary cues; $\alpha=0.05$ yields Validation Macro~F1~0.8782, Test Macro~F1~0.8901, and the highest diagnostic score overall (115/120).
+
+\subsection{Feedforward Neural Network (FFN+BPN) with Equal-Class Oversampling}
+
+To avoid activation saturation from rare unscaled binary pattern indicators observed in earlier pilots, PySpark \texttt{MLP} (\texttt{Multi\-layer\-Perceptron\-Classifier}) trains strictly on the clean 94-dimensional standardized PCA and structural vector (\texttt{dense\_features}) under deterministic equal-class oversampling ($\mathrm{maxIter}=160$, $\mathrm{blockSize}=256$, $\mathrm{tol}=10^{-5}$). Between $[94,64,32,3]$ (Validation Macro~F1~0.9277) and $[94,96,48,3]$ (0.9337), validation selects the wider network trained via multinomial cross-entropy and backpropagation. On the disjoint 3,000-row unseen test set, PySpark MLP achieves the highest parametric accuracy and Macro~F1 at \textbf{0.9623} (96.23\% accuracy, OvR ROC-AUC~0.9985), outperforming the strongest Mid-Sem linear classifier (\texttt{LinearSVC}, 0.9355).
+
+\subsection{Bucket-Brigade Credit Assignment and Schema Genetic Algorithm}
+
+Combining Lectures~15--17, we construct a Michalewicz/Goldberg-style classifier system over 303 candidate rules blending top CFI association rules, cue rules, high-lift unigrams, and low-confidence decoys to stress-test credit assignment. Each rule $r$ starts at equal strength $S_r = 60.0$ with specificity $\sigma_r \in [0.333, 0.900]$ and bids proportionally to its strength and specificity:
+\begin{equation}
+\mathrm{bid}(r) = 0.015\,(0.5 + \sigma_r)\,S_r.
+\end{equation}
+Across six decaying learning-rate epochs ($\eta_t = 0.72^t$) on class-balanced 2,700-row sweeps, matched rules predicting the winning class pay half their bid as tax and share class-inverse rewards ($\Delta S_r = -0.5\,\mathrm{bid}(r) + R_y$), while incorrect winning rules decay and matched rules advocating the true label receive positive credit. A Schema Genetic Algorithm (population 32, 24 generations, 3-tournament selection, one-point crossover $p_c=0.8$, bit-flip mutation $2/L$) then searches binary rule masks $\mathbf{m} \in \{0,1\}^{303}$ maximizing Macro~F1 with mild parsimony pressure:
+\begin{equation}
+f(\mathbf{m}) = \mathrm{MacroF1}(\mathbf{m}) + 0.015\left(1 - \frac{1}{L}\sum_{j=1}^L m_j\right).
+\end{equation}
+Evolution compacts the rule base from 303 candidates down to 156 active rules (Figure~\ref{fig:ga_curve}), lifting Validation Macro~F1 to 0.8745, Test Macro~F1 to 0.8684, and diagnostic score to 109/120.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{../artifacts/endsem/evaluation/ga_fitness_curve.png}
+\caption{Left: Bucket-Brigade balanced-probe accuracy and Macro F1 across six credit-assignment epochs. Right: Schema GA best and population mean fitness over 24 generations selecting 156 active rules.}
+\label{fig:ga_curve}
+\end{figure}
+
+\subsection{Unified Model Evaluation}
+
+Table~\ref{tab:final_eval} and Figures~\ref{fig:model_cmp}--\ref{fig:cms} summarize all five End-Sem models alongside the three frozen Mid-Sem text models. While \texttt{MidSem LinearSVC} leads validation (0.9660) on in-distribution text and achieves 1.0000 F1 on test Internet queries, its RAG recall on unseen TAT-QA phrasings drops to 81.3\% (0.8944 RAG F1), lowering its test Macro~F1 to 0.9355. By operating in standardized dense PCA+structural space with balanced training sampling, PySpark MLP generalizes evenly across all three unseen routes (0.9442 Direct, 0.9681 Internet, 0.9746 RAG).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+Model & Val Acc & Val F1 & Test Acc & Test F1 & Direct & Internet & RAG & AUC & Diag \\
+\midrule
+  PySpark MLP (FFN+BPN) & 94.66\% & 0.9337 & 96.23\% & \textbf{0.9623} & 0.9442 & 0.9681 & 0.9746 & 0.9985 & 108/120 \\
+  PySpark Multinomial Naive Bayes & 88.59\% & 0.8782 & 89.10\% & 0.8901 & 0.8485 & 0.8300 & 0.9916 & 0.9809 & 115/120 \\
+  GA Bucket-Brigade (Schema GA) & 89.34\% & 0.8745 & 87.30\% & 0.8684 & 0.7784 & 0.9500 & 0.8768 & -- & 109/120 \\
+  PySpark Random Forest & 94.54\% & 0.9344 & 86.40\% & 0.8641 & 0.8259 & 0.8145 & 0.9518 & 0.9960 & 104/120 \\
+  PySpark Decision Tree & 93.57\% & 0.9250 & 84.97\% & 0.8507 & 0.7964 & 0.8439 & 0.9119 & 0.8608 & 101/120 \\
+  \midrule
+  Mid-Sem LinearSVC (TF-IDF) & 97.24\% & 0.9660 & 93.60\% & 0.9355 & 0.9120 & 1.0000 & 0.8944 & -- & -- \\
+  Mid-Sem Logistic Regression (TF-IDF) & 97.14\% & 0.9644 & 93.10\% & 0.9308 & 0.9054 & 0.9945 & 0.8924 & -- & -- \\
+  Mid-Sem Complement NB (TF-IDF) & 94.73\% & 0.9376 & 92.87\% & 0.9286 & 0.8918 & 0.9496 & 0.9443 & -- & -- \\
+\bottomrule
+\end{tabular}
+\caption{Unified comparison of End-Sem PySpark/GA models and frozen Mid-Sem baselines across validation (4,305), unseen balanced test (3,000), and controlled boundary diagnostic (120) splits. Route columns report unseen test F1.}
+\label{tab:final_eval}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.96\linewidth]{../artifacts/endsem/evaluation/model_comparison.png}
+\caption{Validation versus unseen End-Sem test Macro F1 comparison across Mid-Sem baselines and End-Sem PySpark classifiers.}
+\label{fig:model_cmp}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.98\linewidth]{../artifacts/endsem/evaluation/confusion_matrices.png}
+\caption{Unseen balanced test-set confusion matrices (1,000 queries per route) for the five End-Sem algorithms and the strongest Mid-Sem text baseline (\texttt{LinearSVC}).}
+\label{fig:cms}
+\end{figure}
+\FloatBarrier
+
+\section{Pipeline Verification and Prediction Explanations}
+
+\subsection{End-to-End PySpark Execution Output}
+
+Figure~\ref{fig:spark_log} captures the verbatim PySpark~3.5.3 terminal execution log recorded across Stages~1--5 (total runtime 367.069~s), verifying exact itemset agreement between PySpark \texttt{FPGrowth} and Spark RDD DIC, unsupervised clustering quality metrics, LSH nearest-neighbor retrieval scores, and unified test evaluations.
+
+\begin{figure}[htb!]
+\centering
+\includegraphics[width=0.95\linewidth]{../artifacts/endsem/evaluation/spark_execution_screenshot.png}
+\caption{Captured terminal log of the end-semester PySpark runner (\texttt{run\_endsem\_pipeline.py}) executing all five PySpark stages to completion in 367.069~s.}
+\label{fig:spark_log}
+\end{figure}
+\FloatBarrier
+
+\subsection{Case-Level Prediction Explanations and Error Analysis}
+
+To satisfy interpretability requirements and inspect boundary behavior directly, Figure~\ref{fig:explanations} displays side-by-side prediction traces across four representative cases drawn from the unseen test set and the 120-case diagnostic suite: MLP softmax probabilities, exact Decision Tree split paths with entropy values, winning Bucket-Brigade rules with learned bid weights, and top-3 PySpark cosine nearest neighbors.
+
+\begin{figure}[htb!]
+\centering
+\includegraphics[width=0.86\linewidth]{../artifacts/endsem/evaluation/prediction_explanations_screenshot.png}
+\caption{Concrete prediction traces combining PySpark MLP probabilities, Decision Tree entropy paths, GA Bucket-Brigade rule bids, and top-3 cosine nearest neighbors for four test and diagnostic queries.}
+\label{fig:explanations}
+\end{figure}
+\FloatBarrier
+
+\paragraph{Case 1 (\texttt{endsem-test-direct-tatqa-0001}, test, true route: \texttt{direct}).}
+Although the TAT-QA prompt-context wrapper retains the header mentioning a stored financial-report excerpt, the complete table is supplied inline inside \texttt{user\_context}. PySpark MLP (P(\texttt{direct})=1.000), Random Forest (P(\texttt{direct})=0.991), Decision Tree (cfi:route\_hits\_\texttt{rag}=0, cfi:route\_hits\_\texttt{direct}=14 > 4.5, \texttt{struct:\allowbreak has\_context}=1), and the top cosine nearest neighbors (cos=0.961) route to \texttt{direct}. By contrast, GA Bucket-Brigade mispredicts \texttt{rag} because unpruned header bigram rules such as 'reference document' (bid=322.87) and 'document' (bid=317.10) accumulate a higher combined bid than the table indicators.
+
+\paragraph{Case 2 (\texttt{endsem-test-internet-0001}, test, true route: \texttt{internet}).}
+With an empty \texttt{user\_context} and a request targeting ISRO's latest public official bulletin, all four end-semester models agree on \texttt{internet} (MLP P(\texttt{internet})=1.000, Random Forest P(\texttt{internet})=0.689). The GA Bucket-Brigade fires explicit conjunctive cue rules (\texttt{cue:\allowbreak freshness} AND \texttt{shape:\allowbreak context:\allowbreak empty}, bid=235.49) alongside \texttt{prompt:\allowbreak w1:\allowbreak public} (bid=135.27), while the Decision Tree separates via cfi:route\_hits\_\texttt{internet}=6 > 0.5 and \texttt{cluster:\allowbreak kmeans\_7}=1.
+
+\paragraph{Case 3 (\texttt{endsem-test-rag-tatqa-0001}, test, true route: \texttt{rag}).}
+In this unseen TAT-QA question, \texttt{user\_context} contains only the short 1-25 word pointer sentence with no table attached. Every model predicts \texttt{rag} unanimously (MLP P(\texttt{rag})=1.000, Random Forest P(\texttt{rag})=1.000): the Decision Tree resolves at depth 1 on cfi:route\_hits\_\texttt{rag}=3 > 0.5, the Bucket-Brigade activates \texttt{shape:\allowbreak context\_words:\allowbreak 1-25} with \texttt{cue:\allowbreak omission\_ref}, and all top-3 cosine neighbors belong to withheld TAT-QA retrieval items (cos=0.774 to 0.789).
+
+\paragraph{Case 4 (\texttt{diag-doc-01-c}, diagnostic, true route: \texttt{direct}).}
+This controlled diagnostic flips a named document query into \texttt{direct} by pasting the Q4 figure inline ('Quarterly Earnings Brief: Q4 revenue grew 14.2\% YoY to \$4.8B'). PySpark MLP (P(\texttt{direct})=1.000) and GA Bucket-Brigade correctly route to \texttt{direct} because \texttt{cue:\allowbreak supplied\_evidence} (bid=185.99) and \texttt{shape:\allowbreak context:\allowbreak present} (bid=175.88) outbid the generic short-context prior \texttt{shape:\allowbreak context\_words:\allowbreak 1-25} (bid=175.64). Conversely, both Decision Tree and Random Forest (P(\texttt{rag})=0.699) misclassify \texttt{rag} because the root decision split triggers immediately when cfi:route\_hits\_\texttt{rag} = 1 > 0.5.
+
+\section{Conclusion, Limitations, and Reproducibility}
+
+The End-Semester PySpark extension demonstrates that distributed frequent itemset mining, partition-level DIC, lossless CFI compression, subspace-normalized clustering, and LSH similarity search can be unified within a single reproducible workflow. On the unseen 3,000-row balanced test set, the class-balanced PySpark MLP (\texttt{FFN+BPN}) raises Macro~F1 from 0.9355 (\texttt{MidSem LinearSVC}) to 0.9623 by balancing recall across unseen TAT-QA retrieval items and Direct tables, while Multinomial Naive Bayes achieves 115/120 on controlled paraphrase/evidence diagnostics once raw character lengths are replaced by $L_2$-normalized TF-IDF.
+
+Several limitations noted in Part~I remain pertinent. First, while inverse-frequency class weights and equal-class oversampling substantially improve recall on balanced unseen evaluation, MLP and tree posterior probabilities are calibrated to uniform priors rather than observed traffic priors. Second, as Case~1 and Case~4 illustrate, tree splits trained directly on aggregated CFI rule counts can over-rely on shallow shortcut features (\texttt{cfi:route\_hits\_rag > 0.500}) when a supplied excerpt contains prompt terminology associated with RAG, whereas contextual neural features and explicit \texttt{cue:supplied\_evidence} rules recover the correct policy decision.
+
+\paragraph{Code and Reproducibility.}
+All End-Semester PySpark scripts (\texttt{scripts/phase\_7\_pyspark/}), deterministic local input reconstruction (\texttt{reconstruct\_local\_inputs.py} in Phase~3), Mid-Semester runners, and report build scripts are maintained at \url{https://github.com/ArpitKrSingh7/query-route-mining}. Running the Phase~3 reconstruction, PySpark pipeline, and report generator reproduces all metrics, figures, and this compiled LaTeX report end-to-end.
+
+\begin{thebibliography}{99}
+\setcounter{enumiv}{13}
+\setlength{\itemsep}{2pt}
+\setlength{\parskip}{0pt}
+\bibitem{agrawal1994fast}
+Rakesh Agrawal and Ramakrishnan Srikant.
+\newblock Fast algorithms for mining association rules in large databases.
+\newblock In \emph{Proceedings of VLDB}, pages 487--499, 1994.
+
+\bibitem{brin1997dic}
+Sergey Brin, Rajeev Motwani, Jeffrey~D. Ullman, and Shalom Tsur.
+\newblock Dynamic itemset counting and implication rules for market basket data.
+\newblock In \emph{Proceedings of ACM SIGMOD}, pages 255--264, 1997.
+
+\bibitem{ester1996dbscan}
+Martin Ester, Hans-Peter Kriegel, J\"org Sander, and Xiaowei Xu.
+\newblock A density-based algorithm for discovering clusters in large spatial databases with noise.
+\newblock In \emph{Proceedings of KDD}, pages 226--231, 1996.
+
+\bibitem{goldberg1989ga}
+David~E. Goldberg.
+\newblock \emph{Genetic Algorithms in Search, Optimization, and Machine Learning}.
+\newblock Addison-Wesley, 1989.
+
+\bibitem{pasquier1999discovering}
+Nicolas Pasquier, Yves Bastide, Rafik Taouil, and Lotfi Lakhal.
+\newblock Discovering frequent closed itemsets for association rules.
+\newblock In \emph{Proceedings of ICDT}, pages 398--416, 1999.
+
+\bibitem{zaharia2016spark}
+Matei Zaharia, Reynold~S. Xin, Patrick Wendell, Tathagata Das, Michael Armbrust, Ankur Dave, Xiangrui Meng, Josh Rosen, Shivaram Venkataraman, Michael~J. Franklin, et~al.
+\newblock Apache Spark: A unified engine for big data processing.
+\newblock \emph{Communications of the ACM}, 59(11):56--65, 2016.
+\end{thebibliography}
+
+\end{document}
