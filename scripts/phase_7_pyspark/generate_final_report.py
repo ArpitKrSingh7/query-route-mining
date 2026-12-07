@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 
 PROJECT = Path(__file__).resolve().parents[2]
+REPO_URL = "https://github.com/ArpitKrSingh7/query-route-mining"
 
 TEAM_MEMBERS = [
     "Faraz Nezami (CS23I1031)",
@@ -114,6 +115,7 @@ def build_report(project: Path = PROJECT) -> None:
         "",
         "**Course:** CS5010 / 25CS5002 (Analytics and Systems of Big Data)  ",
         f"**Team:** {', '.join(TEAM_MEMBERS)}  ",
+        f"**Repository:** [{REPO_URL}]({REPO_URL})  ",
         f"**Task:** Routing user queries to `direct`, `internet`, or `rag` from `prompt` and `user_context` alone  ",
         f"**Stack:** Python + Java SPMF + Scikit-Learn (Mid-Sem) | PySpark {endsem_manifest['spark_version']} (End-Sem)",
         "",
@@ -301,7 +303,7 @@ def build_report(project: Path = PROJECT) -> None:
         f"![GA Bucket-Brigade Fitness](file://{(project / 'artifacts/endsem/evaluation/ga_fitness_curve.png').as_posix()})",
         "",
         "## 2.5 PySpark Execution Log and Pipeline Verification",
-        f"Pipeline completed end-to-end in PySpark {endsem_manifest['spark_version']} (`total_wall_seconds = {endsem_manifest['total_wall_seconds']}s`).",
+        f"Pipeline completed end-to-end in PySpark {endsem_manifest['spark_version']} (`total_wall_seconds = {endsem_manifest['total_wall_seconds']}s`; code at [`scripts/phase_7_pyspark/`]({REPO_URL}/tree/main/scripts/phase_7_pyspark)).",
         "",
         f"![PySpark Execution Output Screenshot](file://{(project / 'artifacts/endsem/evaluation/spark_execution_screenshot.png').as_posix()})",
         "",
@@ -492,6 +494,7 @@ def _build_html_report(
   <h1 class="title">Query Route Mining: Mid-Semester and End-Semester Project Report</h1>
   <div class="meta"><b>Course:</b> CS5010 / 25CS5002 (Analytics and Systems of Big Data)</div>
   <div class="meta"><b>Team Members:</b> {', '.join(TEAM_MEMBERS)}</div>
+  <div class="meta"><b>Repository:</b> <a href="{REPO_URL}" style="color:#1d4ed8;text-decoration:none;">{REPO_URL}</a></div>
   <div class="meta"><b>Problem:</b> Routing assistant requests to <code>direct</code>, <code>internet</code>, or <code>rag</code> from <code>prompt</code> and <code>user_context</code> alone.</div>
 </div>
 
@@ -575,7 +578,7 @@ def _build_html_report(
 
 <div class="pb"></div>
 <h2>2.5 PySpark Execution Log and Pipeline Verification</h2>
-<p><b>Verbatim PySpark {endsem_manifest['spark_version']} Terminal Run Output (total runtime {endsem_manifest['total_wall_seconds']}s):</b></p>
+<p><b>Verbatim PySpark {endsem_manifest['spark_version']} Terminal Run Output (runtime {endsem_manifest['total_wall_seconds']}s; source: <a href="{REPO_URL}/tree/main/scripts/phase_7_pyspark" style="color:#1d4ed8;text-decoration:none;">scripts/phase_7_pyspark</a>):</b></p>
 <img class="fig" src="{imgs['term']}" alt="PySpark Terminal Execution Output">
 <div class="pb"></div>
 <h2>2.6 Concrete Model Prediction Explanations and Rationale</h2>

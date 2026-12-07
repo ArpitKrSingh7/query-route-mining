@@ -2,6 +2,7 @@
 
 **Course:** CS5010 / 25CS5002 (Analytics and Systems of Big Data)  
 **Team:** Faraz Nezami (CS23I1031), Arpit Kumar Singh (CS23I1022), Abdur Rahim (CS23I1019), Ayush Mishra (CS23I1058)  
+**Repository:** [https://github.com/ArpitKrSingh7/query-route-mining](https://github.com/ArpitKrSingh7/query-route-mining)  
 **Task:** Routing user queries to `direct`, `internet`, or `rag` from `prompt` and `user_context` alone  
 **Stack:** Python + Java SPMF + Scikit-Learn (Mid-Sem) | PySpark 3.5.3 (End-Sem)
 
@@ -152,7 +153,7 @@ Key findings from final evaluation:
 ![GA Bucket-Brigade Fitness](file:///home/arpit/query-route-mining/artifacts/endsem/evaluation/ga_fitness_curve.png)
 
 ## 2.5 PySpark Execution Log and Pipeline Verification
-Pipeline completed end-to-end in PySpark 3.5.3 (`total_wall_seconds = 367.069s`).
+Pipeline completed end-to-end in PySpark 3.5.3 (`total_wall_seconds = 367.069s`; code at [`scripts/phase_7_pyspark/`](https://github.com/ArpitKrSingh7/query-route-mining/tree/main/scripts/phase_7_pyspark)).
 
 ![PySpark Execution Output Screenshot](file:///home/arpit/query-route-mining/artifacts/endsem/evaluation/spark_execution_screenshot.png)
 
