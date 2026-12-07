@@ -20,12 +20,20 @@ public class MiningRunner {
                 Transaction.temp = new Integer[capacity];
             }
         }
-        DescriptionOfAlgorithm algorithm = switch (args[0]) {
-            case "LCMFreq" -> new DescriptionAlgoLCMFreq();
-            case "FPGrowth_itemsets" -> new DescriptionAlgoFPGrowth();
-            case "Eclat" -> new DescriptionAlgoEclat();
-            default -> throw new IllegalArgumentException("Unexpected algorithm: " + args[0]);
-        };
+        DescriptionOfAlgorithm algorithm;
+        switch (args[0]) {
+            case "LCMFreq":
+                algorithm = new DescriptionAlgoLCMFreq();
+                break;
+            case "FPGrowth_itemsets":
+                algorithm = new DescriptionAlgoFPGrowth();
+                break;
+            case "Eclat":
+                algorithm = new DescriptionAlgoEclat();
+                break;
+            default:
+                throw new IllegalArgumentException("Unexpected algorithm: " + args[0]);
+        }
         algorithm.runAlgorithm(Arrays.copyOfRange(args, 3, args.length), args[1], args[2]);
     }
 }
